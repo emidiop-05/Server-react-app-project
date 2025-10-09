@@ -1,5 +1,5 @@
+// server.js
 import express from "express";
-import cors from "cors";
 import dotenv from "dotenv";
 import Stripe from "stripe";
 
@@ -12,21 +12,28 @@ if (!process.env.STRIPE_SECRET_KEY) {
 
 const app = express();
 
-const allowedOrigins = [
-  process.env.CLIENT_ORIGIN,
-  "http://localhost:5173",
-  "http://127.0.0.1:5173",
-].filter(Boolean);
+// 🔧 Debug build stamp to verify the new code is running
+const BUILD_STAMP = `build-${new Date().toISOString()}`;
+console.log("Starting server with", { BUILD_STAMP });
 
-app.use(
-  cors({
-    origin(origin, cb) {
-      if (!origin || allowedOrigins.includes(origin)) return cb(null, true);
-      return cb(new Error(`Not allowed by CORS: ${origin}`));
-    },
-    credentials: true,
-  })
-);
+// ✅ Simple, explicit CORS middleware (echoes Origin; handles preflight)
+app.use((req, res, next) => {
+  const origin = req.headers.origin || "*";
+  res.header("Access-Control-Allow-Origin", origin);
+  res.header("Vary", "Origin"); // so proxies don't cache incorrectly
+  res.header(
+    "Access-Control-Allow-Methods",
+    "GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS"
+  );
+  res.header("Access-Control-Allow-Headers", "Content-Type,Authorization");
+  // If you are NOT using cookies/sessions, do NOT set Allow-Credentials
+  // If you need credentials, set it to "true" AND do not use "*" above.
+
+  if (req.method === "OPTIONS") {
+    return res.sendStatus(204); // Preflight success
+  }
+  next();
+});
 
 app.use(express.json());
 
@@ -34,8 +41,9 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
   apiVersion: "2024-06-20",
 });
 
+// Health endpoint (shows stamp to prove deploy)
 app.get("/", (_req, res) => {
-  res.json({ ok: true, service: "checkout-server" });
+  res.json({ ok: true, service: "checkout-server", stamp: BUILD_STAMP });
 });
 
 app.post("/create-checkout-session", async (req, res) => {
@@ -61,7 +69,7 @@ app.post("/create-checkout-session", async (req, res) => {
         price_data: {
           currency: process.env.CURRENCY || "usd",
           product_data: { name },
-          unit_amount: Math.round(priceNum * 100),
+          unit_amount: Math.round(priceNum * 100), // cents
         },
         quantity: qty,
       };
@@ -85,7 +93,7 @@ app.post("/create-checkout-session", async (req, res) => {
   }
 });
 
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT || 5000; // Render sets PORT
 app.listen(PORT, () => {
-  console.log(`✅ Server running on port ${PORT}`);
+  console.log(`✅ Server running on port ${PORT} with ${BUILD_STAMP}`);
 });
