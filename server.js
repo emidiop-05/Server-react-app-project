@@ -1,4 +1,3 @@
-// server.js
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
@@ -13,7 +12,6 @@ if (!process.env.STRIPE_SECRET_KEY) {
 
 const app = express();
 
-// Allow your Vite dev origin
 app.use(
   cors({
     origin: "http://localhost:5173",
@@ -21,7 +19,6 @@ app.use(
   })
 );
 
-// Parse JSON AFTER webhook routes (we have no webhooks here, so it's fine)
 app.use(express.json());
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
@@ -60,10 +57,8 @@ app.post("/create-checkout-session", async (req, res) => {
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
       line_items,
-      // Point back to your Vite dev server
       success_url: "http://localhost:5173/success",
       cancel_url: "http://localhost:5173/cancel",
-      // Optional niceties:
       billing_address_collection: "auto",
       allow_promotion_codes: true,
     });
