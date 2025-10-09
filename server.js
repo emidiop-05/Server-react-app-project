@@ -12,9 +12,18 @@ if (!process.env.STRIPE_SECRET_KEY) {
 
 const app = express();
 
+const allowedOrigins = [
+  process.env.CLIENT_ORIGIN,
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+].filter(Boolean);
+
 app.use(
   cors({
-    origin: "http://localhost:5173",
+    origin(origin, cb) {
+      if (!origin || allowedOrigins.includes(origin)) return cb(null, true);
+      return cb(new Error(`Not allowed by CORS: ${origin}`));
+    },
     credentials: true,
   })
 );
@@ -23,6 +32,10 @@ app.use(express.json());
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
   apiVersion: "2024-06-20",
+});
+
+app.get("/", (_req, res) => {
+  res.json({ ok: true, service: "checkout-server" });
 });
 
 app.post("/create-checkout-session", async (req, res) => {
@@ -46,9 +59,9 @@ app.post("/create-checkout-session", async (req, res) => {
 
       return {
         price_data: {
-          currency: "usd",
+          currency: process.env.CURRENCY || "usd",
           product_data: { name },
-          unit_amount: Math.round(priceNum * 100), // cents
+          unit_amount: Math.round(priceNum * 100),
         },
         quantity: qty,
       };
@@ -57,8 +70,8 @@ app.post("/create-checkout-session", async (req, res) => {
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
       line_items,
-      success_url: "http://localhost:5173/success",
-      cancel_url: "http://localhost:5173/cancel",
+      success_url: process.env.SUCCESS_URL,
+      cancel_url: process.env.CANCEL_URL,
       billing_address_collection: "auto",
       allow_promotion_codes: true,
     });
@@ -74,5 +87,5 @@ app.post("/create-checkout-session", async (req, res) => {
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
-  console.log(`✅ Server running on http://localhost:${PORT}`);
+  console.log(`✅ Server running on port ${PORT}`);
 });
